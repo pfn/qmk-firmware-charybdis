@@ -100,10 +100,10 @@ bool is_sniping = false;
 void process_scroll(uint16_t keycode) {
     report_mouse_t mouse = pointing_device_get_report();
     switch (keycode) {
-        case KC_MS_WH_DOWN:  mouse.v = -4; break;
-        case KC_MS_WH_UP:    mouse.v =  4; break;
-        case KC_MS_WH_LEFT:  mouse.h = -4; break;
-        case KC_MS_WH_RIGHT: mouse.h =  4; break;
+        case MS_WHLD:  mouse.v = -4; break;
+        case MS_WHLU:    mouse.v =  4; break;
+        case MS_WHLL:  mouse.h = -4; break;
+        case MS_WHLR: mouse.h =  4; break;
     }
     pointing_device_set_report(mouse);
     pointing_device_send();
@@ -188,7 +188,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 #           endif
         }
         return false;
-    case KC_MS_BTN1 ... KC_MS_BTN8:
+    case MS_BTN1 ... MS_BTN8:
         if (is_scrolling) {
             is_scrolling = false;
 #           ifdef POINTING_DEVICE_GESTURES_CURSOR_GLIDE_ENABLE
@@ -196,7 +196,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 #           endif
         }
         break;
-    case KC_MS_WH_UP...KC_MS_WH_RIGHT:
+    case MS_WHLU...MS_WHLR:
         if (record->event.pressed) {
             process_scroll(keycode);
         }
@@ -241,8 +241,8 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
     [_NUM]     = { ENCODER_CCW_CW(PREV_WIN, NEXT_WIN) },
     [_SYM]     = { ENCODER_CCW_CW(PREV_APP, NEXT_APP) },
     [_NAV]     = { ENCODER_CCW_CW(PREV_TAB, NEXT_TAB) },
-    [_MOUSE]   = { ENCODER_CCW_CW(KC_WH_L,  KC_WH_R)  },
-    [_MEDIA]   = { ENCODER_CCW_CW(KC_WH_U,  KC_WH_D)  },
+    [_MOUSE]   = { ENCODER_CCW_CW(MS_WHLL,  MS_WHLR)  },
+    [_MEDIA]   = { ENCODER_CCW_CW(MS_WHLU,  MS_WHLD)  },
     [_COL6]    = { ENCODER_CCW_CW(PREV_RGB, NEXT_RGB) },
 };
 #endif
@@ -274,7 +274,7 @@ void pointing_device_init_user(void) {
 bool is_mouse_record_user(uint16_t keycode, keyrecord_t* record) {
     switch (keycode) {
         case DRAG_SCROLL:
-        case KC_MS_WH_UP...KC_MS_WH_RIGHT:
+        case MS_WHLU...MS_WHLR:
             return true;
     }
     return false;
@@ -369,23 +369,27 @@ bool rgb_matrix_indicators_user() {//uint8_t min, uint8_t max) {
     if (!r && !g && !b && indicated) {
         indicated = false;
     }
-    // indicate OS detection
+    // indicate OS detection on this half's first indicator LED (the
+    // encoder-side LED on the left half, the first touchpad-side thumb on
+    // the right).  rgb_matrix_led_index() returns -1 for LEDs owned by the
+    // other split half, which keeps each half lighting only its own LED
+    // regardless of which side is USB master.
     r = g = b = 0;
-    for (uint8_t i = 0, found = 0; i < RGB_MATRIX_LED_COUNT && !found; i++) {
-        if (g_led_config.flags[i] & LED_FLAG_INDICATOR) {
-            os_variant_t os = detected_host_os();
-            if (os == OS_MACOS || os == OS_IOS || slave_detected_os == OS_MACOS || slave_detected_os == OS_IOS) {
-                // finder blue
-                r = 0x1c; g = 0x9f; b = 0xf9;
-            } else if (os == OS_WINDOWS || slave_detected_os == OS_WINDOWS) {
-                // microsoft orange
-                r = 0xff; g = 0xbb; b = 0;
-            } else {
-                ASSIGN_RGB(RGB_WHITE);
-            }
-            rgb_matrix_set_color(i, r, g, b);
-            found = 1;
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        if (!(g_led_config.flags[i] & LED_FLAG_INDICATOR)) continue;
+        if (rgb_matrix_led_index(i) < 0) continue;
+        os_variant_t os = detected_host_os();
+        if (os == OS_MACOS || os == OS_IOS || slave_detected_os == OS_MACOS || slave_detected_os == OS_IOS) {
+            // finder blue
+            r = 0x1c; g = 0x9f; b = 0xf9;
+        } else if (os == OS_WINDOWS || slave_detected_os == OS_WINDOWS) {
+            // microsoft orange
+            r = 0xff; g = 0xbb; b = 0;
+        } else {
+            ASSIGN_RGB(RGB_WHITE);
         }
+        rgb_matrix_set_color(i, r, g, b);
+        break;
     }
     return false;
 }
