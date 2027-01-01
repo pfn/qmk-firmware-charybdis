@@ -61,12 +61,12 @@ void matrix_init_user(void) {
 }
 
 enum my_combos {
-  SD_SHOS,
-  KL_SHOS,
-  ER_CAPS,
-  UI_CAPS,
-  DC_NUM,
-  KCOM_NUM,
+  RF_SHOS,
+  UJ_SHOS,
+  GT_CAPS,
+  HY_CAPS,
+  SX_NUM,
+  LDOT_NUM,
   WE_ESC,
   JK_BS,
   COMBO_COUNT
@@ -76,22 +76,22 @@ const uint16_t COMBO_LEN = COMBO_COUNT;
 
 #define COMBO_KEYS(name, keycodes...) const uint16_t PROGMEM name ## _combo[] = { keycodes, COMBO_END }
 #define MAKE_COMBO(name, keycode) [name] = COMBO(name ## _combo, keycode)
-COMBO_KEYS(SD_SHOS,      KC_S, LT(_MOUSE, KC_D));
-COMBO_KEYS(KL_SHOS,      KC_K, KC_L);
-COMBO_KEYS(ER_CAPS,      KC_E, KC_R);
-COMBO_KEYS(UI_CAPS,      KC_U, KC_I);
+COMBO_KEYS(RF_SHOS,      KC_R, LT(_NAV, KC_F));
+COMBO_KEYS(UJ_SHOS,      KC_U, KC_J);
+COMBO_KEYS(GT_CAPS,      LT(_MOUSE, KC_G), LT(_MEDIA, KC_T));
+COMBO_KEYS(HY_CAPS,      KC_H, KC_Y);
 COMBO_KEYS(JK_BS,        KC_J, KC_K);
-COMBO_KEYS(DC_NUM,       LT(_MOUSE, KC_D), LALT_T(KC_C));
-COMBO_KEYS(KCOM_NUM,     KC_K, RALT_T(KC_COMMA));
+COMBO_KEYS(SX_NUM,       KC_S, LGUI_T(KC_X));
+COMBO_KEYS(LDOT_NUM,     KC_L, RGUI_T(KC_DOT));
 COMBO_KEYS(WE_ESC,       KC_W, KC_E);
 
 combo_t key_combos[COMBO_COUNT] = {
-    MAKE_COMBO(SD_SHOS,      SH_OS),
-    MAKE_COMBO(KL_SHOS,      SH_OS),
-    MAKE_COMBO(ER_CAPS,      KC_CAPS),
-    MAKE_COMBO(UI_CAPS,      KC_CAPS),
-    MAKE_COMBO(DC_NUM,       OSL(_COL6)),
-    MAKE_COMBO(KCOM_NUM,     OSL(_COL6)),
+    MAKE_COMBO(RF_SHOS,      SH_OS),
+    MAKE_COMBO(UJ_SHOS,      SH_OS),
+    MAKE_COMBO(GT_CAPS,      KC_CAPS),
+    MAKE_COMBO(HY_CAPS,      KC_CAPS),
+    MAKE_COMBO(SX_NUM,       OSL(_COL6)),
+    MAKE_COMBO(LDOT_NUM,     OSL(_COL6)),
     MAKE_COMBO(JK_BS,        KC_BSPC),
     MAKE_COMBO(WE_ESC,       KC_ESC),
 };
