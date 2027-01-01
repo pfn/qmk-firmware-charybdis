@@ -37,9 +37,9 @@ enum custom_keycodes {
     NEXT_RGB,
     PREV_RGB,
     NEXT_WORD,
-    PREV_WORD,
-    STORE_USBDET,
-    PRINT_USBDET,
+    PREV_WORD
+    //STORE_USBDET,
+    //PRINT_USBDET,
 };
 #include "keymap_configurator.inc"
 
@@ -170,16 +170,16 @@ void process_window(uint16_t keycode) {
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
-    case STORE_USBDET:
-        if (record->event.pressed) {
-            store_setups_in_eeprom();
-        }
-        return false;
-    case PRINT_USBDET:
-        if (record->event.pressed) {
-            print_stored_setups();
-        }
-        return false;
+    //case STORE_USBDET:
+    //    if (record->event.pressed) {
+    //        store_setups_in_eeprom();
+    //    }
+    //    return false;
+    //case PRINT_USBDET:
+    //    if (record->event.pressed) {
+    //        print_stored_setups();
+    //    }
+    //    return false;
     case DRAG_SCROLL:
         if (record->event.pressed) {
             is_scrolling = !is_scrolling;
