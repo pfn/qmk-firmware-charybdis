@@ -23,6 +23,7 @@
 #define POINTER_SPEED 700
 #define POINTER_SNIPE_SPEED 200
 #define SLAVE_SYNC_TIME_MS 60
+#define SLAVE_LINK_RECOVERY_TIMEOUT_MS 5000
 
 enum custom_keycodes {
     DRAG_SCROLL = SAFE_RANGE,
@@ -405,7 +406,10 @@ typedef struct {
     uint8_t unused : 3;
 } __attribute__((packed)) split_transport_data_user;
 
-void sync_slave_state(void) {
+static bool     slave_link_ever_connected = false;
+static uint32_t last_successful_sync      = 0;
+
+bool sync_slave_state(void) {
     split_transport_data_user state;
     state.is_sniping = is_sniping;
     state.is_scrolling = is_scrolling;
@@ -422,7 +426,7 @@ void sync_slave_state(void) {
             state.detected_os = 0;
             break;
     }
-    transaction_rpc_send(SYNC_STATE_USER, sizeof(split_transport_data_user), &state);
+    return transaction_rpc_send(SYNC_STATE_USER, sizeof(split_transport_data_user), &state);
 }
 
 void slave_transport_handler_user(uint8_t in_len, const void* in_data, uint8_t out_len, void *out_data) {
@@ -464,7 +468,21 @@ void housekeeping_task_kb() {
         static uint32_t last_sync = 0;
         if (timer_elapsed32(last_sync) > SLAVE_SYNC_TIME_MS) {
             last_sync = timer_read32();
-            sync_slave_state();
+            if (sync_slave_state()) {
+                slave_link_ever_connected = true;
+                last_successful_sync      = timer_read32();
+            }
+        }
+
+        // A dirty power event (quick unplug/replug; the rail capacitance can
+        // ride through it) can leave the serial PIO wedged, which no amount
+        // of retrying fixes - the link then stays dead until power cycle.
+        // If the link worked at least once this session and has now been
+        // failing for a while, reboot for a clean re-init of both halves.
+        // Gated on ever-connected so using the master half standalone never
+        // triggers it.
+        if (slave_link_ever_connected && timer_elapsed32(last_successful_sync) > SLAVE_LINK_RECOVERY_TIMEOUT_MS) {
+            soft_reset_keyboard();
         }
 
         if ((is_sniping || is_scrolling) && timer_elapsed32(mouse_timer) > 2000 && get_highest_layer(layer_state) != _MOUSE) {
