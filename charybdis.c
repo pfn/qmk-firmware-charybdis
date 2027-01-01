@@ -1,14 +1,31 @@
 #include QMK_KEYBOARD_H
+#include "usb_util.h"
 
-// The split master role is normally elected by polling for USB enumeration
-// (SPLIT_USB_TIMEOUT, 2s) and the losing half calls usb_disconnect(), so
-// plugging in while the host is asleep, booting, or slow to enumerate leaves
-// both halves as slave with USB shut down - the keyboard then never appears
-// to the host until it is power cycled.  The touchpad (right) half always
-// hosts the USB cable, so elect it unconditionally instead.
-bool is_keyboard_left_impl(void);
+#ifndef SPLIT_USB_TIMEOUT
+#    define SPLIT_USB_TIMEOUT 2000
+#endif
+#ifndef SPLIT_USB_TIMEOUT_POLL
+#    define SPLIT_USB_TIMEOUT_POLL 10
+#endif
+
+// The split master role must follow the USB cable: the plugged-in half is
+// master.  The stock election polls for USB enumeration but then
+// usb_disconnect()s the losing half, so when the host is asleep, booting, or
+// slow to enumerate, both halves lose the election and both shut their USB
+// down - the keyboard can then never enumerate until it is power cycled
+// (the hang at the all-white boot flash).  Keep the losing half's USB alive
+// instead; the keymap re-elects by self-rebooting a slave half once it sees
+// USB come up.
 bool is_keyboard_master_impl(void) {
-    return !is_keyboard_left_impl();
+    bool is_master = false;
+    for (uint16_t i = 0; i < (SPLIT_USB_TIMEOUT / SPLIT_USB_TIMEOUT_POLL); i++) {
+        if (usb_connected_state()) {
+            is_master = true;
+            break;
+        }
+        wait_ms(SPLIT_USB_TIMEOUT_POLL);
+    }
+    return is_master;
 }
 
 #ifdef RGB_MATRIX_ENABLE

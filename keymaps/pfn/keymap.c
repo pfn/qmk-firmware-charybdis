@@ -18,6 +18,7 @@
 
 #include "process_keymap.h"
 #include "os_detection.h"
+#include "usb_util.h"
 #include "drivers/sensors/cirque_pinnacle_gestures.h"
 
 #define POINTER_SPEED 700
@@ -464,6 +465,13 @@ void suspend_power_down_user() {
 }
 
 void housekeeping_task_kb() {
+    // Re-elect: if this (slave) half suddenly sees USB become active - the
+    // host woke up or finished booting after both halves failed the election
+    // - reboot so the fresh election makes the plugged-in half master.
+    if (!is_keyboard_master() && usb_connected_state()) {
+        soft_reset_keyboard();
+    }
+
     if (is_keyboard_master()) {
         static uint32_t last_sync = 0;
         if (timer_elapsed32(last_sync) > SLAVE_SYNC_TIME_MS) {
