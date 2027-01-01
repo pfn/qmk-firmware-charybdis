@@ -443,6 +443,23 @@ void slave_transport_handler_user(uint8_t in_len, const void* in_data, uint8_t o
             slave_detected_os = OS_MACOS;
             break;
     }
+
+    // A state sync from the master means the keyboard is fully booted and both
+    // halves are communicating.  Only now is it safe to shut down this half's
+    // USB peripheral: the stock master election disconnects the losing half
+    // immediately, but we keep USB alive through boot so a half plugged into a
+    // sleeping or slow host can still enumerate later.  Left enabled with no
+    // host, the USB controller sees an idle bus and enters suspend, trapping
+    // the main loop in the suspend wait loop - encoder scanning and RGB
+    // animation stop (one-shot mod indicator LEDs then stay stale until
+    // wakeup).
+    static bool slave_usb_disconnected = false;
+    if (!is_keyboard_master() && !slave_usb_disconnected) {
+        usb_disconnect();
+        rgb_matrix_set_suspend_state(false);
+        slave_usb_disconnected = true;
+    }
+
     rgb_matrix_indicators();
 }
 
