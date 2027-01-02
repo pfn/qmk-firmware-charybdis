@@ -10,7 +10,13 @@
 //#define OS_DETECTION_DEBUG_ENABLE
 
 #define SPLIT_TRANSACTION_IDS_USER SYNC_STATE_USER
-#define SPLIT_WATCHDOG_TIMEOUT 1000
+
+// Split watchdog: reboot the slave if it has not been reached by the master
+// within the timeout (covers both halves failing the USB master election and
+// a slave failing to initiate).
+#define SPLIT_WATCHDOG_ENABLE
+// Must be greater than SPLIT_USB_TIMEOUT (default 2000ms).
+#define SPLIT_WATCHDOG_TIMEOUT 3000
 
 #ifdef POINTING_DEVICE_ENABLE
 #  define POINTING_DEVICE_GESTURES_CURSOR_GLIDE_ENABLE

@@ -18,13 +18,11 @@
 
 #include "process_keymap.h"
 #include "os_detection.h"
-#include "usb_util.h"
 #include "drivers/sensors/cirque_pinnacle_gestures.h"
 
 #define POINTER_SPEED 700
 #define POINTER_SNIPE_SPEED 200
 #define SLAVE_SYNC_TIME_MS 60
-#define SLAVE_LINK_RECOVERY_TIMEOUT_MS 5000
 
 enum custom_keycodes {
     DRAG_SCROLL = SAFE_RANGE,
@@ -407,10 +405,7 @@ typedef struct {
     uint8_t unused : 3;
 } __attribute__((packed)) split_transport_data_user;
 
-static bool     slave_link_ever_connected = false;
-static uint32_t last_successful_sync      = 0;
-
-bool sync_slave_state(void) {
+void sync_slave_state(void) {
     split_transport_data_user state;
     state.is_sniping = is_sniping;
     state.is_scrolling = is_scrolling;
@@ -427,7 +422,7 @@ bool sync_slave_state(void) {
             state.detected_os = 0;
             break;
     }
-    return transaction_rpc_send(SYNC_STATE_USER, sizeof(split_transport_data_user), &state);
+    transaction_rpc_send(SYNC_STATE_USER, sizeof(split_transport_data_user), &state);
 }
 
 void slave_transport_handler_user(uint8_t in_len, const void* in_data, uint8_t out_len, void *out_data) {
@@ -443,23 +438,6 @@ void slave_transport_handler_user(uint8_t in_len, const void* in_data, uint8_t o
             slave_detected_os = OS_MACOS;
             break;
     }
-
-    // A state sync from the master means the keyboard is fully booted and both
-    // halves are communicating.  Only now is it safe to shut down this half's
-    // USB peripheral: the stock master election disconnects the losing half
-    // immediately, but we keep USB alive through boot so a half plugged into a
-    // sleeping or slow host can still enumerate later.  Left enabled with no
-    // host, the USB controller sees an idle bus and enters suspend, trapping
-    // the main loop in the suspend wait loop - encoder scanning and RGB
-    // animation stop (one-shot mod indicator LEDs then stay stale until
-    // wakeup).
-    static bool slave_usb_disconnected = false;
-    if (!is_keyboard_master() && !slave_usb_disconnected) {
-        usb_disconnect();
-        rgb_matrix_set_suspend_state(false);
-        slave_usb_disconnected = true;
-    }
-
     rgb_matrix_indicators();
 }
 
@@ -482,32 +460,11 @@ void suspend_power_down_user() {
 }
 
 void housekeeping_task_kb() {
-    // Re-elect: if this (slave) half suddenly sees USB become active - the
-    // host woke up or finished booting after both halves failed the election
-    // - reboot so the fresh election makes the plugged-in half master.
-    if (!is_keyboard_master() && usb_connected_state()) {
-        soft_reset_keyboard();
-    }
-
     if (is_keyboard_master()) {
         static uint32_t last_sync = 0;
         if (timer_elapsed32(last_sync) > SLAVE_SYNC_TIME_MS) {
             last_sync = timer_read32();
-            if (sync_slave_state()) {
-                slave_link_ever_connected = true;
-                last_successful_sync      = timer_read32();
-            }
-        }
-
-        // A dirty power event (quick unplug/replug; the rail capacitance can
-        // ride through it) can leave the serial PIO wedged, which no amount
-        // of retrying fixes - the link then stays dead until power cycle.
-        // If the link worked at least once this session and has now been
-        // failing for a while, reboot for a clean re-init of both halves.
-        // Gated on ever-connected so using the master half standalone never
-        // triggers it.
-        if (slave_link_ever_connected && timer_elapsed32(last_successful_sync) > SLAVE_LINK_RECOVERY_TIMEOUT_MS) {
-            soft_reset_keyboard();
+            sync_slave_state();
         }
 
         if ((is_sniping || is_scrolling) && timer_elapsed32(mouse_timer) > 2000 && get_highest_layer(layer_state) != _MOUSE) {
